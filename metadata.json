@@ -1,0 +1,6 @@
+{
+  "name": "PantauVokasi",
+  "description": "Aplikasi monitoring PKL/Prakerin untuk siswa, guru pembimbing, pembimbing industri/DUDI, dan admin sekolah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

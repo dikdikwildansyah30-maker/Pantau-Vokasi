@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Tabel utama autentikasi pengguna yang menyimpan peran dan status profil.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Email Google pengguna" },
+        "displayName": { "type": "string", "description": "Nama tampilan pengguna" },
+        "role": { "type": "string", "enum": ["SISWA", "GURU", "DUDI", "ADMIN"], "description": "Peran pengguna" },
+        "profileCompleted": { "type": "boolean", "description": "Status kelengkapan profil" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan" }
+      },
+      "required": ["userId", "email", "displayName", "role", "profileCompleted", "createdAt", "updatedAt"]
+    },
+    "UserDirectoryEntry": {
+      "title": "UserDirectoryEntry",
+      "description": "Direktori non-PII untuk menautkan akun siswa, guru, dan pembimbing DUDI dalam penempatan PKL.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nama": { "type": "string" },
+        "role": { "type": "string", "enum": ["SISWA", "GURU", "DUDI", "ADMIN"] },
+        "instansiLabel": { "type": "string" },
+        "kodeIdentitas": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama", "role", "instansiLabel", "kodeIdentitas", "createdAt", "updatedAt"]
+    },
+    "SiswaProfile": {
+      "title": "SiswaProfile",
+      "description": "Tabel profil khusus siswa peserta PKL/Prakerin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "namaLengkap": { "type": "string" },
+        "nisn": { "type": "string" },
+        "kelas": { "type": "string" },
+        "kompetensiKeahlian": { "type": "string" },
+        "noHp": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "namaLengkap", "nisn", "kelas", "kompetensiKeahlian", "noHp", "createdAt", "updatedAt"]
+    },
+    "GuruProfile": {
+      "title": "GuruProfile",
+      "description": "Tabel profil khusus guru pembimbing sekolah.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "namaLengkap": { "type": "string" },
+        "nip": { "type": "string" },
+        "programKeahlian": { "type": "string" },
+        "noHp": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "namaLengkap", "nip", "programKeahlian", "noHp", "createdAt", "updatedAt"]
+    },
+    "DudiProfile": {
+      "title": "DudiProfile",
+      "description": "Tabel profil khusus pembimbing industri/DUDI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "namaPembimbing": { "type": "string" },
+        "namaPerusahaan": { "type": "string" },
+        "bidangUsaha": { "type": "string" },
+        "jabatan": { "type": "string" },
+        "alamatPerusahaan": { "type": "string" },
+        "noHp": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "namaPembimbing", "namaPerusahaan", "bidangUsaha", "jabatan", "alamatPerusahaan", "noHp", "createdAt", "updatedAt"]
+    },
+    "PenempatanPkl": {
+      "title": "PenempatanPkl",
+      "description": "Tabel pengikat relasi antara Siswa, Guru Pembimbing, dan Pembimbing Industri/DUDI.",
+      "type": "object",
+      "properties": {
+        "siswaId": { "type": "string" },
+        "siswaNama": { "type": "string" },
+        "siswaKelas": { "type": "string" },
+        "guruId": { "type": "string" },
+        "guruNama": { "type": "string" },
+        "dudiId": { "type": "string" },
+        "dudiNama": { "type": "string" },
+        "perusahaanNama": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "periodeMulai": { "type": "string" },
+        "periodeSelesai": { "type": "string" },
+        "status": { "type": "string", "enum": ["AKTIF", "SELESAI", "NONAKTIF"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siswaId", "siswaNama", "siswaKelas", "guruId", "guruNama", "dudiId", "dudiNama", "perusahaanNama", "memberUids", "periodeMulai", "periodeSelesai", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AbsensiRecord": {
+      "title": "AbsensiRecord",
+      "description": "Catatan absensi pagi, sore, izin, dan sakit siswa PKL.",
+      "type": "object",
+      "properties": {
+        "penempatanId": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "siswaNama": { "type": "string" },
+        "guruId": { "type": "string" },
+        "dudiId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "tanggal": { "type": "string" },
+        "sesi": { "type": "string", "enum": ["PAGI", "SORE", "IZIN", "SAKIT"] },
+        "waktuCheckIn": { "type": "string" },
+        "waktuCheckOut": { "type": "string" },
+        "statusKehadiran": { "type": "string", "enum": ["HADIR", "TERLAMBAT", "IZIN", "SAKIT", "ALPA"] },
+        "catatanLokasi": { "type": "string" },
+        "diverifikasiOleh": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["penempatanId", "siswaId", "siswaNama", "guruId", "dudiId", "memberUids", "tanggal", "sesi", "waktuCheckIn", "statusKehadiran", "catatanLokasi", "createdAt", "updatedAt"]
+    },
+    "JurnalHarian": {
+      "title": "JurnalHarian",
+      "description": "Jurnal aktivitas harian siswa beserta status review dan catatan revisi.",
+      "type": "object",
+      "properties": {
+        "penempatanId": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "siswaNama": { "type": "string" },
+        "guruId": { "type": "string" },
+        "dudiId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "tanggal": { "type": "string" },
+        "judulKegiatan": { "type": "string" },
+        "deskripsiKegiatan": { "type": "string" },
+        "kompetensiTerkait": { "type": "string" },
+        "durasiJam": { "type": "integer" },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DISETUJUI", "PERLU_REVISI"] },
+        "catatanRevisi": { "type": "string" },
+        "reviewerId": { "type": "string" },
+        "reviewerRole": { "type": "string", "enum": ["GURU", "DUDI"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["penempatanId", "siswaId", "siswaNama", "guruId", "dudiId", "memberUids", "tanggal", "judulKegiatan", "deskripsiKegiatan", "kompetensiTerkait", "durasiJam", "status", "createdAt", "updatedAt"]
+    },
+    "KunjunganLapangan": {
+      "title": "KunjunganLapangan",
+      "description": "Catatan kunjungan monitoring lapangan oleh guru pembimbing dan pembimbing industri.",
+      "type": "object",
+      "properties": {
+        "penempatanId": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "siswaNama": { "type": "string" },
+        "guruId": { "type": "string" },
+        "dudiId": { "type": "string" },
+        "perusahaanNama": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "tanggalKunjungan": { "type": "string" },
+        "topikMonitoring": { "type": "string" },
+        "temuanLapangan": { "type": "string" },
+        "rekomendasi": { "type": "string" },
+        "statusKunjungan": { "type": "string", "enum": ["TERJADWAL", "SELESAI"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["penempatanId", "siswaId", "siswaNama", "guruId", "dudiId", "perusahaanNama", "memberUids", "tanggalKunjungan", "topikMonitoring", "temuanLapangan", "rekomendasi", "statusKunjungan", "createdAt", "updatedAt"]
+    },
+    "PenilaianPkl": {
+      "title": "PenilaianPkl",
+      "description": "Penilaian kompetensi PKL dari pembimbing DUDI dan guru pembimbing.",
+      "type": "object",
+      "properties": {
+        "penempatanId": { "type": "string" },
+        "siswaId": { "type": "string" },
+        "siswaNama": { "type": "string" },
+        "guruId": { "type": "string" },
+        "dudiId": { "type": "string" },
+        "perusahaanNama": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "penilaiId": { "type": "string" },
+        "penilaiRole": { "type": "string", "enum": ["GURU", "DUDI", "ADMIN"] },
+        "nilaiDisiplin": { "type": "integer" },
+        "nilaiKompetensiTeknis": { "type": "integer" },
+        "nilaiKerjasama": { "type": "integer" },
+        "nilaiInisiatif": { "type": "integer" },
+        "nilaiRataRata": { "type": "number" },
+        "catatanEvaluasi": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["penempatanId", "siswaId", "siswaNama", "guruId", "dudiId", "perusahaanNama", "memberUids", "penilaiId", "penilaiRole", "nilaiDisiplin", "nilaiKompetensiTeknis", "nilaiKerjasama", "nilaiInisiatif", "nilaiRataRata", "catatanEvaluasi", "createdAt", "updatedAt"]
+    },
+    "NotifikasiItem": {
+      "title": "NotifikasiItem",
+      "description": "Notifikasi otomatis ketika jurnal perlu revisi, disetujui, atau ada aktivitas baru.",
+      "type": "object",
+      "properties": {
+        "targetUserId": { "type": "string" },
+        "senderUserId": { "type": "string" },
+        "penempatanId": { "type": "string" },
+        "jurnalId": { "type": "string" },
+        "judul": { "type": "string" },
+        "pesan": { "type": "string" },
+        "tipe": { "type": "string", "enum": ["JURNAL_REVISI", "JURNAL_DISETUJUI", "JURNAL_BARU", "KUNJUNGAN", "PENILAIAN"] },
+        "sudahDibaca": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUserId", "senderUserId", "penempatanId", "judul", "pesan", "tipe", "sudahDibaca", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Pesan chat internal antara siswa, guru pembimbing, dan pembimbing industri pada suatu penempatan.",
+      "type": "object",
+      "properties": {
+        "penempatanId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["SISWA", "GURU", "DUDI", "ADMIN"] },
+        "memberUids": { "type": "array" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["penempatanId", "senderId", "senderName", "senderRole", "memberUids", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Akun autentikasi utama pengguna PantauVokasi."
+    },
+    "/user_directory/{userId}": {
+      "schema": { "$ref": "#/entities/UserDirectoryEntry" },
+      "description": "Direktori publik non-PII untuk pencarian relasi penempatan PKL."
+    },
+    "/siswa_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/SiswaProfile" },
+      "description": "Profil detail siswa."
+    },
+    "/guru_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/GuruProfile" },
+      "description": "Profil detail guru pembimbing."
+    },
+    "/dudi_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/DudiProfile" },
+      "description": "Profil detail pembimbing industri/DUDI."
+    },
+    "/penempatan_pkl/{penempatanId}": {
+      "schema": { "$ref": "#/entities/PenempatanPkl" },
+      "description": "Tabel pengikat Penempatan PKL."
+    },
+    "/absensi/{absensiId}": {
+      "schema": { "$ref": "#/entities/AbsensiRecord" },
+      "description": "Rekam absensi pagi dan sore siswa."
+    },
+    "/jurnal_harian/{jurnalId}": {
+      "schema": { "$ref": "#/entities/JurnalHarian" },
+      "description": "Jurnal harian dan review revisi."
+    },
+    "/kunjungan_lapangan/{kunjunganId}": {
+      "schema": { "$ref": "#/entities/KunjunganLapangan" },
+      "description": "Catatan kunjungan monitoring lapangan."
+    },
+    "/penilaian_pkl/{penilaianId}": {
+      "schema": { "$ref": "#/entities/PenilaianPkl" },
+      "description": "Evaluasi dan nilai PKL."
+    },
+    "/notifikasi/{notifId}": {
+      "schema": { "$ref": "#/entities/NotifikasiItem" },
+      "description": "Notifikasi otomatis antar peran."
+    },
+    "/chat_rooms/{penempatanId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Pesan chat internal terikat penempatan PKL."
+    }
+  }
+}

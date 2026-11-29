@@ -1,0 +1,544 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'dikdikwildansyah30@guru.smk.belajar.id' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidMemberList(members) {
+      return members is list &&
+             members.size() >= 1 &&
+             members.size() <= 5 &&
+             (members.size() == 0 || members[0] is string);
+    }
+
+    function isPlacementMember(penempatanId, data) {
+      let placementPath = /databases/$(database)/documents/penempatan_pkl/$(penempatanId);
+      return exists(placementPath) &&
+             (isAdmin() || request.auth.uid in get(placementPath).data.memberUids) &&
+             data.memberUids == get(placementPath).data.memberUids;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role in ['SISWA', 'GURU', 'DUDI', 'ADMIN'] &&
+             data.profileCompleted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 80 &&
+             data.role in ['SISWA', 'GURU', 'DUDI', 'ADMIN'] &&
+             data.instansiLabel is string && data.instansiLabel.size() <= 100 &&
+             data.kodeIdentitas is string && data.kodeIdentitas.size() <= 40 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSiswaProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.namaLengkap is string && data.namaLengkap.size() >= 1 && data.namaLengkap.size() <= 80 &&
+             data.nisn is string && data.nisn.size() >= 1 && data.nisn.size() <= 30 &&
+             data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 40 &&
+             data.kompetensiKeahlian is string && data.kompetensiKeahlian.size() >= 1 && data.kompetensiKeahlian.size() <= 80 &&
+             data.noHp is string && data.noHp.size() <= 25 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGuruProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.namaLengkap is string && data.namaLengkap.size() >= 1 && data.namaLengkap.size() <= 80 &&
+             data.nip is string && data.nip.size() >= 1 && data.nip.size() <= 30 &&
+             data.programKeahlian is string && data.programKeahlian.size() >= 1 && data.programKeahlian.size() <= 80 &&
+             data.noHp is string && data.noHp.size() <= 25 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDudiProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.namaPembimbing is string && data.namaPembimbing.size() >= 1 && data.namaPembimbing.size() <= 80 &&
+             data.namaPerusahaan is string && data.namaPerusahaan.size() >= 1 && data.namaPerusahaan.size() <= 100 &&
+             data.bidangUsaha is string && data.bidangUsaha.size() >= 1 && data.bidangUsaha.size() <= 80 &&
+             data.jabatan is string && data.jabatan.size() >= 1 && data.jabatan.size() <= 60 &&
+             data.alamatPerusahaan is string && data.alamatPerusahaan.size() <= 200 &&
+             data.noHp is string && data.noHp.size() <= 25 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPenempatan(data) {
+      return isValidId(data.siswaId) &&
+             data.siswaNama is string && data.siswaNama.size() >= 1 && data.siswaNama.size() <= 80 &&
+             data.siswaKelas is string && data.siswaKelas.size() >= 1 && data.siswaKelas.size() <= 40 &&
+             isValidId(data.guruId) &&
+             data.guruNama is string && data.guruNama.size() >= 1 && data.guruNama.size() <= 80 &&
+             isValidId(data.dudiId) &&
+             data.dudiNama is string && data.dudiNama.size() >= 1 && data.dudiNama.size() <= 80 &&
+             data.perusahaanNama is string && data.perusahaanNama.size() >= 1 && data.perusahaanNama.size() <= 100 &&
+             isValidMemberList(data.memberUids) &&
+             data.siswaId in data.memberUids &&
+             data.guruId in data.memberUids &&
+             data.dudiId in data.memberUids &&
+             data.periodeMulai is string && data.periodeMulai.size() >= 4 && data.periodeMulai.size() <= 20 &&
+             data.periodeSelesai is string && data.periodeSelesai.size() >= 4 && data.periodeSelesai.size() <= 20 &&
+             data.status in ['AKTIF', 'SELESAI', 'NONAKTIF'] &&
+             isValidId(data.createdBy) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAbsensi(data) {
+      return isValidId(data.penempatanId) &&
+             isValidId(data.siswaId) &&
+             data.siswaNama is string && data.siswaNama.size() >= 1 && data.siswaNama.size() <= 80 &&
+             isValidId(data.guruId) &&
+             isValidId(data.dudiId) &&
+             isValidMemberList(data.memberUids) &&
+             data.tanggal is string && data.tanggal.size() >= 8 && data.tanggal.size() <= 20 &&
+             data.sesi in ['PAGI', 'SORE', 'IZIN', 'SAKIT'] &&
+             data.waktuCheckIn is string && data.waktuCheckIn.size() >= 1 && data.waktuCheckIn.size() <= 20 &&
+             (!('waktuCheckOut' in data) || (data.waktuCheckOut is string && data.waktuCheckOut.size() <= 20)) &&
+             data.statusKehadiran in ['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'ALPA'] &&
+             data.catatanLokasi is string && data.catatanLokasi.size() <= 150 &&
+             (!('diverifikasiOleh' in data) || (data.diverifikasiOleh is string && data.diverifikasiOleh.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJurnal(data) {
+      return isValidId(data.penempatanId) &&
+             isValidId(data.siswaId) &&
+             data.siswaNama is string && data.siswaNama.size() >= 1 && data.siswaNama.size() <= 80 &&
+             isValidId(data.guruId) &&
+             isValidId(data.dudiId) &&
+             isValidMemberList(data.memberUids) &&
+             data.tanggal is string && data.tanggal.size() >= 8 && data.tanggal.size() <= 20 &&
+             data.judulKegiatan is string && data.judulKegiatan.size() >= 3 && data.judulKegiatan.size() <= 120 &&
+             data.deskripsiKegiatan is string && data.deskripsiKegiatan.size() >= 5 && data.deskripsiKegiatan.size() <= 1500 &&
+             data.kompetensiTerkait is string && data.kompetensiTerkait.size() >= 1 && data.kompetensiTerkait.size() <= 120 &&
+             data.durasiJam is int && data.durasiJam >= 1 && data.durasiJam <= 16 &&
+             data.status in ['MENUNGGU', 'DISETUJUI', 'PERLU_REVISI'] &&
+             (!('catatanRevisi' in data) || (data.catatanRevisi is string && data.catatanRevisi.size() <= 500)) &&
+             (!('reviewerId' in data) || (data.reviewerId is string && data.reviewerId.size() <= 128)) &&
+             (!('reviewerRole' in data) || data.reviewerRole in ['GURU', 'DUDI', 'ADMIN']) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidKunjungan(data) {
+      return isValidId(data.penempatanId) &&
+             isValidId(data.siswaId) &&
+             data.siswaNama is string && data.siswaNama.size() >= 1 && data.siswaNama.size() <= 80 &&
+             isValidId(data.guruId) &&
+             isValidId(data.dudiId) &&
+             data.perusahaanNama is string && data.perusahaanNama.size() >= 1 && data.perusahaanNama.size() <= 100 &&
+             isValidMemberList(data.memberUids) &&
+             data.tanggalKunjungan is string && data.tanggalKunjungan.size() >= 8 && data.tanggalKunjungan.size() <= 20 &&
+             data.topikMonitoring is string && data.topikMonitoring.size() >= 3 && data.topikMonitoring.size() <= 150 &&
+             data.temuanLapangan is string && data.temuanLapangan.size() >= 3 && data.temuanLapangan.size() <= 1200 &&
+             data.rekomendasi is string && data.rekomendasi.size() <= 800 &&
+             data.statusKunjungan in ['TERJADWAL', 'SELESAI'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPenilaian(data) {
+      return isValidId(data.penempatanId) &&
+             isValidId(data.siswaId) &&
+             data.siswaNama is string && data.siswaNama.size() >= 1 && data.siswaNama.size() <= 80 &&
+             isValidId(data.guruId) &&
+             isValidId(data.dudiId) &&
+             data.perusahaanNama is string && data.perusahaanNama.size() >= 1 && data.perusahaanNama.size() <= 100 &&
+             isValidMemberList(data.memberUids) &&
+             isValidId(data.penilaiId) &&
+             data.penilaiRole in ['GURU', 'DUDI', 'ADMIN'] &&
+             data.nilaiDisiplin is int && data.nilaiDisiplin >= 0 && data.nilaiDisiplin <= 100 &&
+             data.nilaiKompetensiTeknis is int && data.nilaiKompetensiTeknis >= 0 && data.nilaiKompetensiTeknis <= 100 &&
+             data.nilaiKerjasama is int && data.nilaiKerjasama >= 0 && data.nilaiKerjasama <= 100 &&
+             data.nilaiInisiatif is int && data.nilaiInisiatif >= 0 && data.nilaiInisiatif <= 100 &&
+             data.nilaiRataRata is number && data.nilaiRataRata >= 0 && data.nilaiRataRata <= 100 &&
+             data.catatanEvaluasi is string && data.catatanEvaluasi.size() <= 600 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotifikasi(data) {
+      return isValidId(data.targetUserId) &&
+             isValidId(data.senderUserId) &&
+             isValidId(data.penempatanId) &&
+             (!('jurnalId' in data) || isValidId(data.jurnalId)) &&
+             data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 120 &&
+             data.pesan is string && data.pesan.size() >= 1 && data.pesan.size() <= 400 &&
+             data.tipe in ['JURNAL_REVISI', 'JURNAL_DISETUJUI', 'JURNAL_BARU', 'KUNJUNGAN', 'PENILAIAN'] &&
+             data.sudahDibaca is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChatMessage(data) {
+      return isValidId(data.penempatanId) &&
+             isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.senderRole in ['SISWA', 'GURU', 'DUDI', 'ADMIN'] &&
+             isValidMemberList(data.memberUids) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'profileCompleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'profileCompleted', 'createdAt', 'updatedAt']) &&
+                       isValidUser(incoming()) &&
+                       (incoming().role in ['SISWA', 'GURU', 'DUDI'] || (incoming().role == 'ADMIN' && isAdmin()));
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'profileCompleted', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /user_directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'nama', 'role', 'instansiLabel', 'kodeIdentitas', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'nama', 'role', 'instansiLabel', 'kodeIdentitas', 'createdAt', 'updatedAt']) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       (incoming().role in ['SISWA', 'GURU', 'DUDI'] || (incoming().role == 'ADMIN' && isAdmin()));
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'instansiLabel', 'kodeIdentitas', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /siswa_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'namaLengkap', 'nisn', 'kelas', 'kompetensiKeahlian', 'noHp', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'namaLengkap', 'nisn', 'kelas', 'kompetensiKeahlian', 'noHp', 'createdAt', 'updatedAt']) &&
+                       isValidSiswaProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSiswaProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['namaLengkap', 'nisn', 'kelas', 'kompetensiKeahlian', 'noHp', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /guru_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'namaLengkap', 'nip', 'programKeahlian', 'noHp', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'namaLengkap', 'nip', 'programKeahlian', 'noHp', 'createdAt', 'updatedAt']) &&
+                       isValidGuruProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidGuruProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['namaLengkap', 'nip', 'programKeahlian', 'noHp', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /dudi_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'namaPembimbing', 'namaPerusahaan', 'bidangUsaha', 'jabatan', 'alamatPerusahaan', 'noHp', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'namaPembimbing', 'namaPerusahaan', 'bidangUsaha', 'jabatan', 'alamatPerusahaan', 'noHp', 'createdAt', 'updatedAt']) &&
+                       isValidDudiProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidDudiProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['namaPembimbing', 'namaPerusahaan', 'bidangUsaha', 'jabatan', 'alamatPerusahaan', 'noHp', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /penempatan_pkl/{penempatanId} {
+      allow get: if isSignedIn() && isValidId(penempatanId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(penempatanId) &&
+                       incoming().keys().hasAll(['siswaId', 'siswaNama', 'siswaKelas', 'guruId', 'guruNama', 'dudiId', 'dudiNama', 'perusahaanNama', 'memberUids', 'periodeMulai', 'periodeSelesai', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['siswaId', 'siswaNama', 'siswaKelas', 'guruId', 'guruNama', 'dudiId', 'dudiNama', 'perusahaanNama', 'memberUids', 'periodeMulai', 'periodeSelesai', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidPenempatan(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       (isAdmin() || request.auth.uid in incoming().memberUids);
+      allow update: if isSignedIn() &&
+                       isValidId(penempatanId) &&
+                       isValidPenempatan(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().siswaId == existing().siswaId &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().status != 'SELESAI' &&
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['periodeMulai', 'periodeSelesai', 'status', 'guruId', 'guruNama', 'dudiId', 'dudiNama', 'perusahaanNama', 'memberUids', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /absensi/{absensiId} {
+      allow get: if isSignedIn() && isValidId(absensiId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(absensiId) &&
+                       incoming().keys().hasAll(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'memberUids', 'tanggal', 'sesi', 'waktuCheckIn', 'statusKehadiran', 'catatanLokasi', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'memberUids', 'tanggal', 'sesi', 'waktuCheckIn', 'waktuCheckOut', 'statusKehadiran', 'catatanLokasi', 'diverifikasiOleh', 'createdAt', 'updatedAt']) &&
+                       isValidAbsensi(incoming()) &&
+                       (isAdmin() || request.auth.uid == incoming().siswaId) &&
+                       isPlacementMember(incoming().penempatanId, incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(absensiId) &&
+                       isValidAbsensi(incoming()) &&
+                       incoming().penempatanId == existing().penempatanId &&
+                       incoming().siswaId == existing().siswaId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == existing().siswaId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['waktuCheckOut', 'catatanLokasi', 'updatedAt'])
+                         ) ||
+                         (
+                           (request.auth.uid == existing().guruId || request.auth.uid == existing().dudiId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['statusKehadiran', 'diverifikasiOleh', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /jurnal_harian/{jurnalId} {
+      allow get: if isSignedIn() && isValidId(jurnalId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(jurnalId) &&
+                       incoming().keys().hasAll(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'memberUids', 'tanggal', 'judulKegiatan', 'deskripsiKegiatan', 'kompetensiTerkait', 'durasiJam', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'memberUids', 'tanggal', 'judulKegiatan', 'deskripsiKegiatan', 'kompetensiTerkait', 'durasiJam', 'status', 'catatanRevisi', 'reviewerId', 'reviewerRole', 'createdAt', 'updatedAt']) &&
+                       isValidJurnal(incoming()) &&
+                       incoming().status == 'MENUNGGU' &&
+                       (isAdmin() || request.auth.uid == incoming().siswaId) &&
+                       isPlacementMember(incoming().penempatanId, incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(jurnalId) &&
+                       isValidJurnal(incoming()) &&
+                       incoming().penempatanId == existing().penempatanId &&
+                       incoming().siswaId == existing().siswaId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().status != 'DISETUJUI' &&
+                           (
+                             (
+                               request.auth.uid == existing().siswaId &&
+                               incoming().status == 'MENUNGGU' &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['judulKegiatan', 'deskripsiKegiatan', 'kompetensiTerkait', 'durasiJam', 'status', 'updatedAt'])
+                             ) ||
+                             (
+                               (request.auth.uid == existing().guruId || request.auth.uid == existing().dudiId) &&
+                               incoming().status in ['DISETUJUI', 'PERLU_REVISI'] &&
+                               incoming().reviewerId == request.auth.uid &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'catatanRevisi', 'reviewerId', 'reviewerRole', 'updatedAt'])
+                             )
+                           )
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /kunjungan_lapangan/{kunjunganId} {
+      allow get: if isSignedIn() && isValidId(kunjunganId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(kunjunganId) &&
+                       incoming().keys().hasAll(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'perusahaanNama', 'memberUids', 'tanggalKunjungan', 'topikMonitoring', 'temuanLapangan', 'rekomendasi', 'statusKunjungan', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'perusahaanNama', 'memberUids', 'tanggalKunjungan', 'topikMonitoring', 'temuanLapangan', 'rekomendasi', 'statusKunjungan', 'createdAt', 'updatedAt']) &&
+                       isValidKunjungan(incoming()) &&
+                       (isAdmin() || request.auth.uid == incoming().guruId || request.auth.uid == incoming().dudiId) &&
+                       isPlacementMember(incoming().penempatanId, incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(kunjunganId) &&
+                       isValidKunjungan(incoming()) &&
+                       incoming().penempatanId == existing().penempatanId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().statusKunjungan != 'SELESAI' &&
+                           (request.auth.uid == existing().guruId || request.auth.uid == existing().dudiId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['tanggalKunjungan', 'topikMonitoring', 'temuanLapangan', 'rekomendasi', 'statusKunjungan', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /penilaian_pkl/{penilaianId} {
+      allow get: if isSignedIn() && isValidId(penilaianId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(penilaianId) &&
+                       incoming().keys().hasAll(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'perusahaanNama', 'memberUids', 'penilaiId', 'penilaiRole', 'nilaiDisiplin', 'nilaiKompetensiTeknis', 'nilaiKerjasama', 'nilaiInisiatif', 'nilaiRataRata', 'catatanEvaluasi', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['penempatanId', 'siswaId', 'siswaNama', 'guruId', 'dudiId', 'perusahaanNama', 'memberUids', 'penilaiId', 'penilaiRole', 'nilaiDisiplin', 'nilaiKompetensiTeknis', 'nilaiKerjasama', 'nilaiInisiatif', 'nilaiRataRata', 'catatanEvaluasi', 'createdAt', 'updatedAt']) &&
+                       isValidPenilaian(incoming()) &&
+                       incoming().penilaiId == request.auth.uid &&
+                       (isAdmin() || request.auth.uid == incoming().guruId || request.auth.uid == incoming().dudiId) &&
+                       isPlacementMember(incoming().penempatanId, incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(penilaianId) &&
+                       isValidPenilaian(incoming()) &&
+                       incoming().penempatanId == existing().penempatanId &&
+                       incoming().penilaiId == existing().penilaiId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == existing().penilaiId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['nilaiDisiplin', 'nilaiKompetensiTeknis', 'nilaiKerjasama', 'nilaiInisiatif', 'nilaiRataRata', 'catatanEvaluasi', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /notifikasi/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (isAdmin() || existing().targetUserId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().targetUserId == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       incoming().keys().hasAll(['targetUserId', 'senderUserId', 'penempatanId', 'judul', 'pesan', 'tipe', 'sudahDibaca', 'createdAt']) &&
+                       incoming().keys().hasOnly(['targetUserId', 'senderUserId', 'penempatanId', 'jurnalId', 'judul', 'pesan', 'tipe', 'sudahDibaca', 'createdAt']) &&
+                       isValidNotifikasi(incoming()) &&
+                       incoming().senderUserId == request.auth.uid &&
+                       incoming().sudahDibaca == false &&
+                       (
+                         isAdmin() ||
+                         (
+                           exists(/databases/$(database)/documents/penempatan_pkl/$(incoming().penempatanId)) &&
+                           request.auth.uid in get(/databases/$(database)/documents/penempatan_pkl/$(incoming().penempatanId)).data.memberUids &&
+                           incoming().targetUserId in get(/databases/$(database)/documents/penempatan_pkl/$(incoming().penempatanId)).data.memberUids
+                         )
+                       );
+      allow update: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidNotifikasi(incoming()) &&
+                       incoming().targetUserId == existing().targetUserId &&
+                       incoming().senderUserId == existing().senderUserId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == existing().targetUserId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['sudahDibaca'])
+                         )
+                       );
+      allow delete: if isSignedIn() && (isAdmin() || existing().targetUserId == request.auth.uid);
+    }
+
+    match /chat_rooms/{penempatanId}/messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(penempatanId) && isValidId(messageId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && isValidId(penempatanId) && (isAdmin() || request.auth.uid in existing().memberUids);
+      allow create: if isSignedIn() &&
+                       isValidId(penempatanId) &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll(['penempatanId', 'senderId', 'senderName', 'senderRole', 'memberUids', 'text', 'createdAt']) &&
+                       incoming().keys().hasOnly(['penempatanId', 'senderId', 'senderName', 'senderRole', 'memberUids', 'text', 'createdAt']) &&
+                       isValidChatMessage(incoming()) &&
+                       incoming().penempatanId == penempatanId &&
+                       incoming().senderId == request.auth.uid &&
+                       isPlacementMember(penempatanId, incoming());
+      allow update, delete: if false;
+    }
+  }
+}

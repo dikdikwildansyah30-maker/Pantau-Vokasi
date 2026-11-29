@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">PantauVokasi</string>
+    <string name="tagline">Pantau Akurat, Sinergi, Vokasi Hebat.</string>
+    <string name="logo_description">Logo PantauVokasi</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="sign_in_subtitle">Masuk menggunakan akun Google sekolah atau industri Anda untuk mengakses monitoring PKL/Prakerin.</string>
+    <string name="error_generic">Terjadi kesalahan. Silakan coba lagi.</string>
+    <string name="notif_channel_name">Notifikasi Revisi Jurnal PKL</string>
+    <string name="notif_channel_desc">Pemberitahuan otomatis saat jurnal harian perlu revisi atau mendapat persetujuan.</string>
+</resources>
